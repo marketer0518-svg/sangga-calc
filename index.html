@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>상가계산소 — 계약 전 3분 손익 점검</title>
+<meta name="description" content="보증금·권리금·월세·원가율을 넣으면 월 손익분기 매출과 하루 필요 손님, 투자 회수 기간까지 바로 계산합니다. 상가 계약 전 3분 점검.">
+<style>
+  :root{
+    --paper:#F6F2EA;
+    --paper-2:#FBF9F4;
+    --ink:#171714;
+    --ink-2:#4A4841;
+    --ink-3:#8A867C;
+    --line:#DED7C9;
+    --line-2:#EAE4D8;
+    --accent:#C4471F;
+    --accent-soft:#F4E2D8;
+    --good:#1F6B4A;
+    --good-soft:#E2EFE7;
+    --warn:#8A5A00;
+    --warn-soft:#F7EBD2;
+    --bad:#A32A2A;
+    --bad-soft:#F6DEDE;
+    --radius:14px;
+    --shadow:0 1px 0 rgba(23,23,20,.04), 0 8px 24px rgba(23,23,20,.05);
+    --mono: ui-monospace, "SF Mono", "Menlo", "Consolas", monospace;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--paper); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic","Noto Sans KR",sans-serif;
+    font-size:15px; line-height:1.55; letter-spacing:-.01em;
+    background-image:radial-gradient(rgba(23,23,20,.035) 1px, transparent 1px);
+    background-size:22px 22px;
+  }
+  a{color:inherit}
+  button{font-family:inherit}
+  .wrap{max-width:1100px;margin:0 auto;padding:0 18px}
+
+  /* ── top bar ── */
+  .top{position:sticky;top:0;z-index:40;background:rgba(246,242,234,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  .top-in{max-width:1100px;margin:0 auto;padding:11px 18px;display:flex;align-items:center;gap:10px}
+  .mark{width:26px;height:26px;border-radius:7px;background:var(--ink);color:var(--paper);display:grid;place-items:center;font-weight:800;font-size:13px;letter-spacing:-.04em}
+  .brand{font-weight:800;font-size:15px;letter-spacing:-.03em;white-space:nowrap}
+  .brand small{font-weight:500;color:var(--ink-3);font-size:11px;margin-left:6px;letter-spacing:0;white-space:nowrap}
+  @media (max-width:520px){ .brand small{display:none} .pill{display:none} }
+  .top .spacer{flex:1}
+  .pill{font-size:11px;font-weight:700;padding:4px 9px;border-radius:99px;border:1px solid var(--line);color:var(--ink-2);background:var(--paper-2)}
+
+  .notice-bar{margin-top:18px;padding:11px 14px;border:1px solid #E8D5C2;background:linear-gradient(180deg,#FFF9F1,#FBF1E6);border-radius:11px;font-size:12.5px;line-height:1.55;color:#6B3A1E;letter-spacing:0}
+  .notice-bar b{color:var(--ink);font-weight:800}
+  .soon{font-size:10.5px;font-weight:800;color:var(--accent);background:var(--accent-soft);border-radius:99px;padding:2px 8px;margin-left:2px;letter-spacing:0}
+  .cta-foot{font-size:11px;color:var(--ink-3);text-align:center;margin-top:8px;line-height:1.5;letter-spacing:0}
+  /* ── hero ── */
+  header.hero{padding:40px 0 26px}
+  .eyebrow{display:inline-flex;align-items:center;gap:7px;font-size:11.5px;font-weight:700;letter-spacing:.08em;color:var(--accent);text-transform:uppercase}
+  .eyebrow::before{content:"";width:18px;height:2px;background:var(--accent);display:block}
+  h1{font-size:clamp(28px,5.4vw,46px);line-height:1.16;letter-spacing:-.045em;margin:12px 0 12px;font-weight:800}
+  h1 em{font-style:normal;color:var(--accent)}
+  .lede{max-width:620px;color:var(--ink-2);font-size:15.5px;line-height:1.65;margin:0}
+  .lede b{color:var(--ink)}
+  .presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;align-items:center}
+  .presets .lab{font-size:12px;color:var(--ink-3);margin-right:2px}
+  .chip{
+    border:1px solid var(--line);background:var(--paper-2);color:var(--ink-2);
+    padding:7px 12px;border-radius:99px;font-size:12.5px;font-weight:600;cursor:pointer;
+    transition:transform .12s ease, border-color .12s ease, background .12s ease;
+  }
+  .chip:hover{border-color:var(--ink-3)}
+  .chip:active{transform:scale(.97)}
+  .chip.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+
+  /* ── layout ── */
+  .grid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:22px;align-items:start;padding-bottom:60px}
+  @media (max-width:900px){
+    .grid{display:flex;flex-direction:column;gap:14px}
+    .col-in,.col-res,.res{display:contents}
+    .res-main{order:1}
+    .card{order:2}
+    .card + .card{margin-top:0}
+    .col-in .panel{order:3}
+    .col-res .panel{order:5}
+    #ctaBox{order:6}
+    .col-in .panel + .panel{margin-top:0}
+  }
+
+  /* ── cards ── */
+  .card{background:var(--paper-2);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+  .card + .card{margin-top:12px}
+  .card-h{display:flex;align-items:center;gap:10px;padding:14px 16px;cursor:pointer;user-select:none;background:linear-gradient(180deg,rgba(255,255,255,.5),transparent)}
+  .card-h .num{width:22px;height:22px;border-radius:6px;background:var(--accent-soft);color:var(--accent);font-size:11px;font-weight:800;display:grid;place-items:center;flex:none}
+  .card-h h2{font-size:14.5px;margin:0;font-weight:700;letter-spacing:-.02em}
+  .card-h .sub{font-size:11.5px;color:var(--ink-3);margin-left:auto;letter-spacing:0}
+  .card-h .caret{width:9px;height:9px;border-right:1.6px solid var(--ink-3);border-bottom:1.6px solid var(--ink-3);transform:rotate(45deg);transition:transform .2s;margin-left:6px;flex:none}
+  .card.closed .card-h .caret{transform:rotate(-45deg)}
+  .card-b{padding:2px 16px 18px}
+  .card.closed .card-b{display:none}
+  .field{padding:10px 0;border-top:1px solid var(--line-2)}
+  .field:first-child{border-top:0}
+  .field label{display:flex;align-items:baseline;gap:6px;font-size:13px;color:var(--ink-2);font-weight:600;margin-bottom:6px}
+  .field label .hint{font-weight:500;font-size:11px;color:var(--ink-3);margin-left:auto;letter-spacing:0}
+  .inputline{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:0 11px;transition:border-color .12s, box-shadow .12s}
+  .inputline:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px rgba(196,71,31,.1)}
+  .inputline input{
+    border:0;outline:0;background:transparent;width:100%;padding:11px 0;
+    font-size:16px;font-weight:700;letter-spacing:-.01em;color:var(--ink);
+    font-variant-numeric:tabular-nums; font-family:inherit;
+  }
+  .inputline .unit{font-size:12px;color:var(--ink-3);font-weight:600;flex:none}
+  .inputline .won{font-size:13px;color:var(--ink-3);font-weight:600;flex:none}
+  .conv{font-size:11.5px;color:var(--ink-3);margin-top:5px;letter-spacing:0;font-variant-numeric:tabular-nums}
+  .conv b{color:var(--ink-2);font-weight:600}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media (max-width:359px){ .row2{grid-template-columns:1fr} }
+  @media (max-width:520px){ .field label .hint{display:none} }
+
+  /* range */
+  .range-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:2px}
+  .range-head .val{font-family:var(--mono);font-size:15px;font-weight:700;color:var(--accent)}
+  input[type=range]{width:100%;-webkit-appearance:none;appearance:none;height:22px;background:transparent;margin:0}
+  input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:9px;background:linear-gradient(90deg,var(--accent) var(--p,33%),var(--line) var(--p,33%))}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;border:2px solid var(--accent);margin-top:-8px;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+  input[type=range]::-moz-range-track{height:4px;border-radius:9px;background:var(--line)}
+  input[type=range]::-moz-range-progress{height:4px;border-radius:9px;background:var(--accent)}
+  input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:2px solid var(--accent)}
+
+  /* toggle */
+  .toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-top:1px solid var(--line-2)}
+  .toggle .t-lab{font-size:13px;font-weight:600;color:var(--ink-2)}
+  .toggle .t-lab small{display:block;font-weight:500;font-size:11px;color:var(--ink-3);margin-top:1px}
+  .sw{width:44px;height:26px;border-radius:99px;background:var(--line);position:relative;cursor:pointer;flex:none;transition:background .16s;border:0}
+  .sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .16s}
+  .sw[aria-checked=true]{background:var(--accent)}
+  .sw[aria-checked=true]::after{transform:translateX(18px)}
+
+  /* ── results ── */
+  .res{position:sticky;top:58px}
+  @media (max-width:900px){ .res{position:static} }
+  .res-main{background:var(--ink);color:#F4F0E7;border-radius:var(--radius);padding:20px 20px 18px;box-shadow:0 12px 34px rgba(23,23,20,.18)}
+  .res-main .tag{font-size:11px;letter-spacing:.12em;font-weight:700;color:#B9B2A2;text-transform:uppercase;display:flex;align-items:center;gap:6px}
+  .res-main .tag .dot{width:6px;height:6px;border-radius:50%;background:#7ED3A6;box-shadow:0 0 0 3px rgba(126,211,166,.18)}
+  .bep-num{font-size:clamp(32px,7vw,42px);font-weight:800;letter-spacing:-.05em;line-height:1.05;margin:9px 0 2px;font-variant-numeric:tabular-nums}
+  .bep-num small{font-size:16px;font-weight:700;letter-spacing:-.02em;margin-left:2px;color:#CFC7B6}
+  .bep-cap{font-size:12.5px;color:#B9B2A2;letter-spacing:0}
+  .three{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;margin-top:16px;background:rgba(244,240,231,.14);border-radius:10px;overflow:hidden}
+  .three div{background:var(--ink);padding:10px 8px}
+  .three .k{font-size:10.5px;color:#A8A192;letter-spacing:0;font-weight:600;line-height:1.3}
+  .three .v{font-size:14.5px;font-weight:700;margin-top:3px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+  .three .v small{font-size:10px;font-weight:600;color:#B9B2A2;margin-left:1px}
+  .verdict{margin-top:14px;padding-top:14px;border-top:1px solid rgba(244,240,231,.16);font-size:13px;line-height:1.6;color:#E9E3D6}
+  .verdict b{color:#fff;font-weight:700}
+  .verdict .flag{display:inline-block;font-size:10.5px;font-weight:800;padding:1px 6px;border-radius:5px;margin-right:5px;vertical-align:1px;letter-spacing:.02em}
+  .flag.good{background:#1F6B4A;color:#DDF3E5}
+  .flag.warn{background:#8A5A00;color:#FFF0CC}
+  .flag.bad{background:#A32A2A;color:#FFE3E3}
+
+  .panel{background:var(--paper-2);border:1px solid var(--line);border-radius:var(--radius);margin-top:12px;padding:16px;box-shadow:var(--shadow)}
+  .panel h3{font-size:12px;letter-spacing:.06em;color:var(--ink-3);font-weight:800;text-transform:uppercase;margin:0 0 12px}
+  .kpi{display:grid;grid-template-columns:1fr 1fr;gap:10px 8px}
+  .kpi .k{font-size:11.5px;color:var(--ink-3);letter-spacing:0}
+  .kpi .v{font-size:16px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;margin-top:1px}
+  .kpi .v small{font-size:11px;font-weight:600;color:var(--ink-3)}
+  .kpi .v.pos{color:var(--good)} .kpi .v.neg{color:var(--bad)}
+
+  .risk{margin-top:4px}
+  .risk-bar{height:8px;border-radius:99px;background:linear-gradient(90deg,var(--bad),#D9A13B 45%,var(--good));position:relative;opacity:.25}
+  .risk-bar i{position:absolute;top:-4px;width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid var(--ink);transform:translateX(-50%);transition:left .3s ease}
+  .risk-legend{display:flex;justify-content:space-between;font-size:10px;color:var(--ink-3);margin-top:6px;letter-spacing:0}
+  .risk-score{display:flex;align-items:baseline;gap:6px;margin-bottom:8px}
+  .risk-score b{font-size:26px;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+  .risk-score span{font-size:12px;color:var(--ink-3);font-weight:600}
+  .risk-list{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:7px}
+  .risk-list li{display:flex;gap:8px;align-items:flex-start;font-size:12px;color:var(--ink-2);line-height:1.45}
+  .risk-list .b{width:7px;height:7px;border-radius:2px;flex:none;margin-top:5px}
+  .b.good{background:var(--good)} .b.warn{background:#D9A13B} .b.bad{background:var(--bad)}
+  .risk-list b{font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+
+  table.sc{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+  table.sc th,table.sc td{padding:7px 4px;text-align:right;border-bottom:1px solid var(--line-2)}
+  table.sc th{font-size:10.5px;color:var(--ink-3);font-weight:700;letter-spacing:0;border-bottom:1px solid var(--line)}
+  table.sc th:first-child,table.sc td:first-child{text-align:left;font-weight:600;color:var(--ink-2)}
+  table.sc tr.cur td{background:#FFF6EF;font-weight:800}
+  table.sc td.neg{color:var(--bad)}
+  .foot-note{font-size:10.5px;color:var(--ink-3);margin-top:9px;line-height:1.5;letter-spacing:0}
+
+  .chart-wrap{margin-top:2px}
+  svg.chart{width:100%;height:auto;display:block;overflow:visible}
+  .legend{display:flex;gap:12px;font-size:10.5px;color:var(--ink-3);margin-top:6px;letter-spacing:0}
+  .legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:4px;vertical-align:2px}
+
+  /* contract check */
+  .chk{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line-2);cursor:pointer}
+  .chk:first-of-type{border-top:0}
+  .box{width:19px;height:19px;border-radius:5px;border:1.5px solid var(--line);background:#fff;flex:none;margin-top:1px;display:grid;place-items:center;transition:.12s}
+  .box.on{background:var(--good);border-color:var(--good)}
+  .box.on::after{content:"";width:9px;height:5px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg) translateY(-1px)}
+  .chk .t{font-size:12.5px;font-weight:600;color:var(--ink);line-height:1.4}
+  .chk .d{font-size:11px;color:var(--ink-3);margin-top:2px;line-height:1.45;letter-spacing:0}
+  .chk-note{margin-top:10px;padding:10px 11px;border-radius:9px;font-size:11.5px;line-height:1.5;background:var(--warn-soft);color:#5C3F00}
+  .chk-note.ok{background:var(--good-soft);color:#14503A}
+
+  /* explainer + faq */
+  .explain{display:grid;grid-template-columns:1fr;gap:14px;margin:0}
+  .explain > div{padding:0}
+  .explain > div + div{border-top:1px solid var(--line-2);padding-top:12px}
+  .explain h4{font-size:11px;letter-spacing:.08em;font-weight:800;margin:0 0 8px;text-transform:uppercase}
+  .explain h4.yes{color:var(--good)} .explain h4.no{color:var(--ink-3)}
+  .explain ul{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+  .explain li{font-size:12px;line-height:1.5;color:var(--ink-2);display:flex;gap:7px}
+  .explain li::before{content:"·";color:var(--ink-3);font-weight:800;flex:none}
+  .explain li b{color:var(--ink)}
+  details.faq{border-top:1px solid var(--line-2);padding:11px 0}
+  details.faq:first-of-type{border-top:0;padding-top:2px}
+  details.faq summary{font-size:12.5px;font-weight:700;cursor:pointer;list-style:none;display:flex;gap:8px;align-items:flex-start;color:var(--ink)}
+  details.faq summary::-webkit-details-marker{display:none}
+  details.faq summary::before{content:"+";color:var(--accent);font-weight:800;flex:none;width:10px}
+  details.faq[open] summary::before{content:"−"}
+  details.faq p{font-size:12px;color:var(--ink-2);line-height:1.6;margin:8px 0 2px 18px}
+
+  /* CTA */
+  .cta{background:linear-gradient(180deg,#FFF9F1,#FBF1E6);border:1px solid #E8D5C2}
+  .cta .kicker{font-size:10.5px;font-weight:800;letter-spacing:.1em;color:var(--accent);text-transform:uppercase}
+  .cta h3{font-size:17px;letter-spacing:-.03em;margin:6px 0 6px;color:var(--ink);text-transform:none}
+  .cta p{font-size:12.5px;color:var(--ink-2);margin:0 0 12px;line-height:1.6}
+  .cta ul{margin:0 0 14px;padding:0;list-style:none;display:grid;gap:6px}
+  .cta li{font-size:12px;color:var(--ink-2);display:flex;gap:7px;line-height:1.45}
+  .cta li::before{content:"—";color:var(--accent);font-weight:800;flex:none}
+  .btn{display:flex;width:100%;align-items:center;justify-content:center;gap:8px;background:var(--accent);color:#fff;border:0;border-radius:11px;padding:13px;font-size:14px;font-weight:800;cursor:pointer;letter-spacing:-.01em;box-shadow:0 6px 16px rgba(196,71,31,.24)}
+  .btn:active{transform:translateY(1px)}
+  .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line);box-shadow:none}
+  .price{display:flex;align-items:baseline;gap:7px;justify-content:center;margin-bottom:4px}
+  .price .now{font-size:22px;font-weight:800;letter-spacing:-.04em}
+  .price .was{font-size:12px;color:var(--ink-3);text-decoration:line-through}
+
+  footer{border-top:1px solid var(--line);padding:26px 0 90px;color:var(--ink-3);font-size:11.5px;line-height:1.65}
+  footer b{color:var(--ink-2)}
+  footer .src{margin-top:8px;font-size:10.5px}
+
+  /* mobile sticky */
+  .mbar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:none;padding:9px 14px calc(9px + env(safe-area-inset-bottom));background:rgba(23,23,20,.96);color:#F4F0E7;align-items:center;gap:12px;backdrop-filter:blur(8px)}
+  .mbar .l{flex:1;min-width:0}
+  .mbar .k{font-size:10px;color:#A8A192;letter-spacing:0}
+  .mbar .v{font-size:17px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mbar .v small{font-size:10px;color:#B9B2A2;font-weight:600}
+  .mbar .go{flex:none;background:var(--accent);color:#fff;border:0;border-radius:9px;padding:9px 13px;font-size:12px;font-weight:800}
+  @media (max-width:900px){ .mbar{display:flex} body{padding-bottom:64px} }
+
+  dialog{border:0;padding:0;border-radius:16px;max-width:440px;width:calc(100% - 32px);background:var(--paper-2);color:var(--ink);box-shadow:0 30px 80px rgba(0,0,0,.35)}
+  dialog::backdrop{background:rgba(23,23,20,.55);backdrop-filter:blur(2px)}
+  .dlg{padding:22px 20px 20px}
+  .dlg h4{margin:0 0 4px;font-size:17px;letter-spacing:-.03em}
+  .dlg .sub{font-size:12px;color:var(--ink-3);margin-bottom:14px}
+  .dlg .note{background:var(--accent-soft);border-radius:10px;padding:11px 12px;font-size:12px;line-height:1.55;color:#6B2A12;margin:14px 0}
+  .dlg .close{margin-top:4px}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="top-in">
+    <div class="mark">상</div>
+    <div class="brand">상가계산소<small>계약 전 3분 점검</small></div>
+    <div class="spacer"></div>
+    <span class="pill">무료 · 설치 없음 · 로그인 없음</span>
+  </div>
+</div>
+
+<div class="wrap">
+  <header class="hero">
+    <div class="eyebrow">상가 창업 손익 계산</div>
+    <h1>이 자리, 한 달에<br><em>얼마 팔아야 본전</em>일까?</h1>
+    <p class="lede">보증금·권리금·월세에 원가율까지 넣으면 <b>월 손익분기 매출, 하루 필요 손님, 투자 회수 기간</b>이 바로 나옵니다. 감이 아니라 숫자로 계약하세요. 입력한 값은 이 브라우저 밖으로 나가지 않습니다.</p>
+    <div class="notice-bar" id="noticeBar">
+      <b>지금은 무료 계산기 단계입니다.</b> 계약서 점검용 <b>정식 키트(엑셀 + 48항목 PDF)</b>는 크몽에 오픈 준비 중입니다. 계산기는 계속 무료입니다.
+    </div>
+    <div class="presets" id="presets">
+      <span class="lab">예시로 시작</span>
+      <button class="chip on" data-preset="cafe">카페 20평</button>
+      <button class="chip" data-preset="snack">분식·김밥 10평</button>
+      <button class="chip" data-preset="chicken">치킨 배달 12평</button>
+      <button class="chip" data-preset="unmanned">무인 아이스크림 8평</button>
+      <button class="chip" data-preset="beauty">네일·뷰티 10평</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <!-- ───────── inputs ───────── -->
+    <div class="col-in">
+
+      <section class="card" id="card1">
+        <div class="card-h" data-toggle>
+          <span class="num">1</span><h2>자리 조건</h2>
+          <span class="sub">보증금 · 권리금 · 시설</span>
+          <span class="caret"></span>
+        </div>
+        <div class="card-b">
+          <div class="row2">
+            <div class="field">
+              <label>보증금 <span class="hint">계약 끝나면 돌려받음</span></label>
+              <div class="inputline"><input id="deposit" type="number" inputmode="numeric" step="1000000"><span class="won">원</span></div>
+              <div class="conv" data-conv="deposit"></div>
+            </div>
+            <div class="field">
+              <label>권리금 <span class="hint">회수 불확실</span></label>
+              <div class="inputline"><input id="premium" type="number" inputmode="numeric" step="1000000"><span class="won">원</span></div>
+              <div class="conv" data-conv="premium"></div>
+            </div>
+          </div>
+          <div class="row2">
+            <div class="field">
+              <label>월 임대료 <span class="hint">부가세 별도면 +10%</span></label>
+              <div class="inputline"><input id="rent" type="number" inputmode="numeric" step="100000"><span class="won">원</span></div>
+              <div class="conv" data-conv="rent"></div>
+            </div>
+            <div class="field">
+              <label>월 관리비</label>
+              <div class="inputline"><input id="mgmt" type="number" inputmode="numeric" step="100000"><span class="won">원</span></div>
+              <div class="conv" data-conv="mgmt"></div>
+            </div>
+          </div>
+          <div class="row2">
+            <div class="field">
+              <label>인테리어</label>
+              <div class="inputline"><input id="interior" type="number" inputmode="numeric" step="1000000"><span class="won">원</span></div>
+              <div class="conv" data-conv="interior"></div>
+            </div>
+            <div class="field">
+              <label>설비·집기</label>
+              <div class="inputline"><input id="equip" type="number" inputmode="numeric" step="1000000"><span class="won">원</span></div>
+              <div class="conv" data-conv="equip"></div>
+            </div>
+          </div>
+          <div class="row2">
+            <div class="field">
+              <label>초도 재고·비품</label>
+              <div class="inputline"><input id="stock" type="number" inputmode="numeric" step="1000000"><span class="won">원</span></div>
+              <div class="conv" data-conv="stock"></div>
+            </div>
+            <div class="field">
+              <label>기타 초기비용 <span class="hint">인허가·간판 등</span></label>
+              <div class="inputline"><input id="etc" type="number" inputmode="numeric" step="1000000"><span class="won">원</span></div>
+              <div class="conv" data-conv="etc"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="card2">
+        <div class="card-h" data-toggle>
+          <span class="num">2</span><h2>매출과 원가</h2>
+          <span class="sub">객단가 · 손님 · 원가율</span>
+          <span class="caret"></span>
+        </div>
+        <div class="card-b">
+          <div class="row2">
+            <div class="field">
+              <label>객단가 <span class="hint">1건 평균 결제액</span></label>
+              <div class="inputline"><input id="ticket" type="number" inputmode="numeric" step="500"><span class="won">원</span></div>
+              <div class="conv" data-conv="ticket"></div>
+            </div>
+            <div class="field">
+              <label>하루 판매 건수 <span class="hint">예상</span></label>
+              <div class="inputline"><input id="customers" type="number" inputmode="numeric" step="1"><span class="unit">건</span></div>
+              <div class="conv" data-conv="customers"></div>
+            </div>
+          </div>
+          <div class="row2">
+            <div class="field">
+              <label>월 영업일</label>
+              <div class="inputline"><input id="days" type="number" inputmode="numeric" step="1" min="1" max="31"><span class="unit">일</span></div>
+              <div class="conv" data-conv="days"></div>
+            </div>
+            <div class="field">
+              <label>예상 월 매출 <span class="hint">자동</span></label>
+              <div class="inputline" style="background:#F4EFE5"><input id="revenueShow" type="text" readonly tabindex="-1" style="color:var(--ink-2)"><span class="won">원</span></div>
+              <div class="conv">객단가 × 건수 × 영업일</div>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="range-head"><label style="margin:0">재료·상품 원가율</label><span class="val" id="cogsVal">33%</span></div>
+            <input id="cogs" type="range" min="5" max="80" step="1" value="33">
+            <div class="conv" id="cogsConv"></div>
+          </div>
+
+          <div class="row2">
+            <div class="field">
+              <label>카드 결제 비중</label>
+              <div class="inputline"><input id="cardshare" type="number" inputmode="numeric" step="5" max="100"><span class="unit">%</span></div>
+            </div>
+            <div class="field">
+              <label>카드 수수료율</label>
+              <div class="inputline"><input id="cardfee" type="number" inputmode="decimal" step="0.1"><span class="unit">%</span></div>
+            </div>
+          </div>
+          <div class="row2">
+            <div class="field">
+              <label>배달·포장 비중 <span class="hint">매출 대비</span></label>
+              <div class="inputline"><input id="delshare" type="number" inputmode="numeric" step="5" max="100"><span class="unit">%</span></div>
+            </div>
+            <div class="field">
+              <label>플랫폼 중개 수수료</label>
+              <div class="inputline"><input id="delfee" type="number" inputmode="decimal" step="0.1"><span class="unit">%</span></div>
+            </div>
+          </div>
+          <div class="field">
+            <label>기타 변동비율 <span class="hint">포장·소모품·로스</span></label>
+            <div class="inputline"><input id="othervar" type="number" inputmode="decimal" step="0.5"><span class="unit">%</span></div>
+            <div class="conv">매출에 비례해 나가는 돈. 합산 변동비율은 결과 카드에 표시됩니다.</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="card3">
+        <div class="card-h" data-toggle>
+          <span class="num">3</span><h2>매달 나가는 고정비</h2>
+          <span class="sub">인건비 · 생계비 · 감가상각</span>
+          <span class="caret"></span>
+        </div>
+        <div class="card-b">
+          <div class="row2">
+            <div class="field">
+              <label>직원 수</label>
+              <div class="inputline"><input id="staff" type="number" inputmode="numeric" step="1" min="0"><span class="unit">명</span></div>
+            </div>
+            <div class="field">
+              <label>1인 월급여 <span class="hint">세전</span></label>
+              <div class="inputline"><input id="salary" type="number" inputmode="numeric" step="100000"><span class="won">원</span></div>
+              <div class="conv" data-conv="salary"></div>
+            </div>
+          </div>
+          <div class="toggle" style="border-top:0">
+            <div class="t-lab">사장님 생계비를 비용에 넣기
+              <small>빼면 “나중에 남는 돈”이 아니라 “내 월급 없이 버는 돈”이 됩니다</small>
+            </div>
+            <button class="sw" id="ownerOn" role="switch" aria-checked="true" aria-label="사장님 생계비 포함"></button>
+          </div>
+          <div class="field" id="ownerField">
+            <label>사장님 월 생계비</label>
+            <div class="inputline"><input id="ownerpay" type="number" inputmode="numeric" step="100000"><span class="won">원</span></div>
+            <div class="conv" data-conv="ownerpay"></div>
+          </div>
+          <div class="row2">
+            <div class="field">
+              <label>공과금 <span class="hint">전기·가스·수도·통신</span></label>
+              <div class="inputline"><input id="util" type="number" inputmode="numeric" step="10000"><span class="won">원</span></div>
+            </div>
+            <div class="field">
+              <label>광고·플랫폼 <span class="hint">배달앱 구독 등</span></label>
+              <div class="inputline"><input id="ads" type="number" inputmode="numeric" step="10000"><span class="won">원</span></div>
+            </div>
+          </div>
+          <div class="field">
+            <label>보험·기타 고정비</label>
+            <div class="inputline"><input id="ins" type="number" inputmode="numeric" step="10000"><span class="won">원</span></div>
+            <div class="conv">화재·배상책임, 세무·장부, 정기 청소 등</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="card4">
+        <div class="card-h" data-toggle>
+          <span class="num">4</span><h2>자금과 상각</h2>
+          <span class="sub">대출 · 이자 · 내용연수</span>
+          <span class="caret"></span>
+        </div>
+        <div class="card-b">
+          <div class="row2">
+            <div class="field">
+              <label>대출금</label>
+              <div class="inputline"><input id="loan" type="number" inputmode="numeric" step="1000000"><span class="won">원</span></div>
+              <div class="conv" data-conv="loan"></div>
+            </div>
+            <div class="field">
+              <label>연 이자율</label>
+              <div class="inputline"><input id="rate" type="number" inputmode="decimal" step="0.1"><span class="unit">%</span></div>
+            </div>
+          </div>
+          <div class="field">
+            <label>시설 내용연수 <span class="hint">인테리어·설비 상각</span></label>
+            <div class="inputline"><input id="life" type="number" inputmode="numeric" step="1" min="1" max="20"><span class="unit">년</span></div>
+            <div class="conv">임대차 기간 안에 회수해야 하는 돈입니다. 보통 5년으로 잡고, 짧게 잡으면 더 보수적입니다.</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h3>이 계산기가 보는 것 / 보지 않는 것</h3>
+        <div class="explain">
+          <div>
+            <h4 class="yes">보는 것</h4>
+            <ul>
+              <li><b>본전 매출</b> — 고정비 ÷ 공헌이익률. 생계비·상각·이자를 넣습니다.</li>
+              <li><b>하루 필요 판매</b> — 객단가와 영업일로 나눈 현실적인 손님 수.</li>
+              <li><b>실투자금 회수</b> — 보증금을 빼고 권리금·시설·재고로만 계산.</li>
+              <li><b>임대료 협상 여지</b> — 월세 10만 원이 하루 몇 건인지.</li>
+            </ul>
+          </div>
+          <div>
+            <h4 class="no">보지 않는 것</h4>
+            <ul>
+              <li>세금(부가세·종합소득세)과 4대보험의 개인별 차이</li>
+              <li>상권·유동인구·경쟁점 같은 입지 데이터</li>
+              <li>권리금 회수 성공 가능성, 계약서 문구의 법적 효력</li>
+              <li>계절성·프로모션·리뷰 같은 매출 변동 요인</li>
+            </ul>
+          </div>
+        </div>
+        <div class="foot-note" style="margin-top:6px">업종 기본값은 시작점일 뿐입니다. 실제 원가율·인건비 표를 받아 직접 넣어야 숫자가 맞습니다.</div>
+      </section>
+
+      <section class="panel">
+        <h3>자주 묻는 질문</h3>
+        <details class="faq"><summary>보증금을 투자금에서 빼는 게 맞나요?</summary>
+          <p>보증금은 계약이 끝나면 돌려받는 돈이라 “잃어도 되는 돈”이 아닙니다. 다만 그동안 묶여 있는 돈이므로, 총 필요자금에는 넣고 회수 기간 계산에서는 뺐습니다. 두 숫자를 같이 보는 이유입니다.</p></details>
+        <details class="faq"><summary>사장님 생계비를 왜 비용에 넣나요?</summary>
+          <p>빼면 “내 월급을 안 받고 일할 때의 본전”이 나옵니다. 실제보다 좋아 보이는 숫자라서 기본으로 넣어 두었습니다. 끄면 생계비 없이 버는 돈이 얼마인지 비교할 수 있습니다.</p></details>
+        <details class="faq"><summary>인건비에 4대보험을 얼마나 붙이나요?</summary>
+          <p>급여의 11%를 곱했습니다. 2026년 기준 사업주 부담은 국민연금 4.75%, 건강보험 3.595%, 장기요양 0.459%, 고용보험 1.15%, 산재 약 1% 수준입니다. 업종·규모에 따라 달라집니다.</p></details>
+        <details class="faq"><summary>배달 수수료는 몇 %로 넣어야 하나요?</summary>
+          <p>배달의민족·쿠팡이츠의 상생요금제는 매출 구간에 따라 중개이용료 2.0~7.8%, 포장은 6.8% 수준입니다. 여기에 결제·부가세가 붙습니다. 기본값 7.8%는 보수적인 쪽입니다.</p></details>
+        <details class="faq"><summary>계산 결과를 계약서에 쓸 수 있나요?</summary>
+          <p>참고치입니다. 손익 계산은 계약 조건을 이해하는 데 쓰고, 특약·원상복구·권리금 조항은 계약서 문구로 확인하세요. 법적 판단은 변호사·세무사에게 확인해야 합니다.</p></details>
+      </section>
+
+      <!-- CTA (mobile order) -->
+      <section class="panel cta" id="ctaBox">
+        <div class="kicker">계약서로 넘어가기 전에</div>
+        <h3>상가 계약 전 점검 키트</h3>
+        <p>계산기로 “얼마 팔아야 본전인지”를 봤다면, 다음은 “이 계약서에 사인해도 되는지”입니다.</p>
+        <ul>
+          <li>3년 현금흐름·회수 시나리오 엑셀 (보증금 제외 실투자금 기준)</li>
+          <li>임대차 특약·원상복구·관리비 48항목 체크리스트</li>
+          <li>권리금 회수 가능성·갱신요구권 점검표</li>
+          <li>업종별 원가율·인건비 벤치마크 시트</li>
+        </ul>
+        <div class="price"><span class="now">29,000원</span><span class="was">39,000원</span><span class="soon">오픈 준비 중</span></div>
+        <button class="btn" id="buyBtn">키트 구성 보기 →</button>
+        <div class="cta-foot">오픈하면 이 버튼이 구매 페이지로 연결됩니다. 그전까지 계산기는 무료로 쓰세요.</div>
+      </section>
+
+    </div>
+
+    <!-- ───────── results ───────── -->
+    <aside class="col-res">
+      <div class="res">
+        <div class="res-main">
+          <div class="tag"><span class="dot"></span>이 조건의 손익분기</div>
+          <div class="bep-num" id="bepMonth">—<small>원</small></div>
+          <div class="bep-cap">월 매출이 이 금액보다 적으면 매달 적자입니다</div>
+          <div class="three">
+            <div><div class="k">하루 필요 매출</div><div class="v" id="bepDay">—</div></div>
+            <div><div class="k">하루 필요 판매</div><div class="v" id="bepCust">—</div></div>
+            <div><div class="k">예상 월 순이익</div><div class="v" id="profit">—</div></div>
+          </div>
+          <div class="verdict" id="verdict">값을 입력하면 바로 진단합니다.</div>
+        </div>
+
+        <div class="panel">
+          <h3>계약 숫자</h3>
+          <div class="kpi">
+            <div><div class="k">총 필요자금</div><div class="v" id="needTotal">—</div></div>
+            <div><div class="k">실투자금 <small>(보증금 제외)</small></div><div class="v" id="selfInvest">—</div></div>
+            <div><div class="k">투자 회수</div><div class="v" id="payback">—</div></div>
+            <div><div class="k">변동비율</div><div class="v" id="varRate">—</div></div>
+            <div><div class="k">임대료 부담 <small>(매출 대비)</small></div><div class="v" id="rentRatio">—</div></div>
+            <div><div class="k">3년 누적 현금</div><div class="v" id="threeYear">—</div></div>
+          </div>
+          <div class="foot-note">보증금은 계약 종료 때 돌려받는 돈이라 회수 대상에서 뺐습니다. 권리금·시설·재고는 남는 돈이 아닙니다.</div>
+        </div>
+
+        <div class="panel">
+          <h3>이 조건의 위험도</h3>
+          <div class="risk">
+            <div class="risk-score"><b id="riskNum">—</b><span id="riskWord">/ 100</span></div>
+            <div class="risk-bar"><i id="riskPin" style="left:50%"></i></div>
+            <div class="risk-legend"><span>위험</span><span>주의</span><span>안정</span></div>
+            <ul class="risk-list" id="riskList"></ul>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>월세 협상 시뮬레이션</h3>
+          <table class="sc" id="rentTable">
+            <thead><tr><th>월 임대료</th><th>월 BEP</th><th>하루 필요</th><th>월 순이익</th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <div class="foot-note">임대료를 10만 원 낮추면 하루 필요 매출이 얼마나 줄어드는지 보세요. 협상 카드로 쓰는 숫자입니다.</div>
+        </div>
+
+        <div class="panel">
+          <h3>매출 시나리오</h3>
+          <table class="sc" id="scTable">
+            <thead><tr><th>매출</th><th>월 매출</th><th>월 순이익</th><th>회수</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+
+        <div class="panel">
+          <h3>3년 현금흐름</h3>
+          <div class="chart-wrap">
+            <svg class="chart" id="chart" viewBox="0 0 340 120" role="img" aria-label="36개월 누적 현금흐름 그래프"></svg>
+            <div class="legend"><span><i style="background:var(--accent)"></i>누적 현금</span><span id="zeroLegend"><i style="background:var(--ink-3)"></i>0원</span></div>
+          </div>
+          <div class="foot-note" id="chartNote"></div>
+        </div>
+
+        <div class="panel">
+          <h3>계약서 3줄 점검</h3>
+          <div class="chk" data-chk="term"><div class="box"></div><div><div class="t">계약기간이 2년 이상인가요?</div><div class="d">갱신요구권은 최초 기간을 포함해 전체 10년까지 행사할 수 있습니다. 1년 계약은 그만큼 불리합니다.</div></div></div>
+          <div class="chk" data-chk="premium"><div class="box"></div><div><div class="t">권리금을 내는 경우, 임대인 동의·특약이 있나요?</div><div class="d">권리금은 임대인이 아니라 전 임차인에게 주는 돈입니다. 회수 기회 보호는 임대인의 방해 금지 의무에 기대야 합니다.</div></div></div>
+          <div class="chk" data-chk="mgmt"><div class="box"></div><div><div class="t">관리비에 포함된 항목을 서면으로 확인했나요?</div><div class="d">냉난방·수도·공용전기·청소·경비 중 무엇이 포함인지에 따라 월 10~50만 원이 달라집니다.</div></div></div>
+          <div class="chk-note" id="chkNote">체크하지 않은 항목이 있습니다. 계약 전에 서면으로 확인하세요.</div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <footer>
+    <b>상가계산소</b> · 계약 전 3분 손익 점검 · 무료 계산기<br>
+    이 계산기는 입력값을 단순 모델로 계산한 참고치입니다. 실제 손익은 상권·계절·정산 주기·세무 처리에 따라 달라집니다. 세무·법률 판단은 전문가에게 확인하세요.
+    <div class="src">참고 기준: 상가건물 임대차보호법(갱신요구권 10년, 권리금 회수기회), 2026년 4대보험 사업주 부담률 약 11%, 배달 플랫폼 중개이용료 2.0~7.8%(상생요금제)·포장 6.8% 수준. 업종별 기본값은 현장에서 흔히 쓰는 범위를 시작점으로 넣은 것이며 통계 원자료가 아닙니다.</div>
+    <div class="src" style="margin-top:6px">입력값은 서버로 전송되지 않고 이 브라우저에만 저장됩니다. <button id="resetAll" style="background:none;border:0;color:var(--ink-2);text-decoration:underline;cursor:pointer;padding:0;font-size:inherit">입력 초기화</button></div>
+  </footer>
+</div>
+
+<div class="mbar">
+  <div class="l"><div class="k">월 손익분기</div><div class="v" id="mBep">—</div></div>
+  <button class="go" id="mGo">진단 보기</button>
+</div>
+
+<dialog id="kitDlg">
+  <div class="dlg">
+    <h4>상가 계약 전 점검 키트</h4>
+    <div class="sub">엑셀 1개 + PDF 2개 · 29,000원 (정가 39,000원)</div>
+    <ul style="margin:0;padding-left:18px;font-size:12.5px;line-height:1.75;color:var(--ink-2)">
+      <li>손익·3년 현금흐름 엑셀 (입력칸만 채우면 자동)</li>
+      <li>임대차 특약·원상복구·관리비 48항목 체크리스트 PDF</li>
+      <li>권리금 회수·갱신요구권 점검표 PDF</li>
+      <li>업종별 원가율·인건비 벤치마크 시트</li>
+    </ul>
+    <div class="note"><b>크몽 정식 키트 오픈 준비 중입니다.</b><br>엑셀·PDF가 완성되어 판매 페이지를 준비하고 있습니다. 오픈하면 이 창의 버튼이 구매 페이지로 연결되고, 계산기는 계속 무료로 남습니다.</div>
+    <button class="btn ghost close" id="dlgClose">계산기로 돌아가기</button>
+  </div>
+</dialog>
+
+<script>
+(function(){
+  "use strict";
+
+  const $ = id => document.getElementById(id);
+  const num = v => { const n = parseFloat(String(v).replace(/[^0-9.\-]/g,'')); return isFinite(n) ? n : 0; };
+  const fmt = n => Math.round(n).toLocaleString('ko-KR');
+  const man = n => {
+    const v = Math.round(n);
+    if (Math.abs(v) >= 100000000) {
+      const eok = v / 100000000;
+      return (Math.abs(eok) >= 10 ? eok.toFixed(1) : eok.toFixed(2)).replace(/\.0+$/,'').replace(/(\.\d)0$/,'$1') + '억';
+    }
+    if (Math.abs(v) >= 10000) {
+      const m = v / 10000;
+      return (Math.abs(m) >= 100 ? Math.round(m).toLocaleString('ko-KR') : m.toFixed(1).replace(/\.0$/,'')) + '만';
+    }
+    return fmt(v);
+  };
+  const won = n => fmt(n) + '원';
+  const pct = n => (Math.round(n*10)/10).toFixed(1).replace(/\.0$/,'') + '%';
+
+  const FIELDS = ['deposit','premium','rent','mgmt','interior','equip','stock','etc',
+    'ticket','customers','days','cogs','staff','salary','ownerpay','util','ads','ins',
+    'loan','rate','life','cardshare','cardfee','delshare','delfee','othervar'];
+
+  const MONEY = ['deposit','premium','rent','mgmt','interior','equip','stock','etc',
+    'ticket','salary','ownerpay','util','ads','ins','loan'];
+  const PRESETS = {
+    cafe:{deposit:30000000,premium:15000000,rent:2000000,mgmt:200000,interior:35000000,equip:12000000,stock:4000000,etc:2000000,
+      ticket:7000,customers:95,days:26,cogs:33,staff:1,salary:2300000,ownerpay:2500000,util:450000,ads:300000,ins:150000,
+      loan:30000000,rate:5,life:5,cardshare:90,cardfee:1.5,delshare:25,delfee:7.8,othervar:3},
+    snack:{deposit:20000000,premium:10000000,rent:1500000,mgmt:150000,interior:20000000,equip:8000000,stock:3000000,etc:1500000,
+      ticket:6500,customers:110,days:26,cogs:35,staff:1,salary:2200000,ownerpay:2300000,util:400000,ads:250000,ins:130000,
+      loan:20000000,rate:5,life:5,cardshare:80,cardfee:1.5,delshare:40,delfee:6.8,othervar:4},
+    chicken:{deposit:20000000,premium:20000000,rent:1800000,mgmt:150000,interior:25000000,equip:18000000,stock:4000000,etc:2000000,
+      ticket:23000,customers:32,days:28,cogs:38,staff:1,salary:2400000,ownerpay:2500000,util:600000,ads:400000,ins:180000,
+      loan:20000000,rate:5,life:5,cardshare:95,cardfee:1.5,delshare:65,delfee:7.8,othervar:5},
+    unmanned:{deposit:10000000,premium:5000000,rent:900000,mgmt:100000,interior:8000000,equip:12000000,stock:5000000,etc:1000000,
+      ticket:4000,customers:60,days:30,cogs:45,staff:0,salary:0,ownerpay:1500000,util:350000,ads:100000,ins:80000,
+      loan:10000000,rate:5,life:5,cardshare:85,cardfee:1.5,delshare:0,delfee:0,othervar:2},
+    beauty:{deposit:15000000,premium:15000000,rent:1700000,mgmt:200000,interior:25000000,equip:8000000,stock:3000000,etc:2000000,
+      ticket:45000,customers:14,days:24,cogs:12,staff:1,salary:2300000,ownerpay:2500000,util:400000,ads:350000,ins:150000,
+      loan:20000000,rate:5,life:5,cardshare:95,cardfee:1.5,delshare:0,delfee:0,othervar:2}
+  };
+
+  const DEFAULT_PRESET = 'cafe';
+  let state = { preset:DEFAULT_PRESET, owner:true, checks:{} };
+
+  function readInputs(){
+    const o = {};
+    FIELDS.forEach(id => o[id] = num($(id).value));
+    o.days = Math.min(31, Math.max(1, o.days || 1));
+    o.life = Math.min(20, Math.max(1, o.life || 5));
+    o.staff = Math.max(0, o.staff);
+    return o;
+  }
+
+  function writeInputs(preset){
+    const p = PRESETS[preset] || PRESETS.cafe;
+    FIELDS.forEach(id => { $(id).value = p[id] != null ? p[id] : 0; });
+    MONEY.forEach(id => { if($(id)) $(id).value = fmt(num($(id).value)); });
+  }
+
+  function compute(){
+    const v = readInputs();
+    const revenue = v.ticket * v.customers * v.days;
+    const varRate = (v.cogs
+      + v.cardshare/100 * v.cardfee
+      + v.delshare/100 * v.delfee
+      + v.othervar) / 100;
+    const variableCost = revenue * varRate;
+    const labor = v.staff * v.salary * 1.11;
+    const depBase = v.interior + v.equip;
+    const dep = depBase / (v.life * 12);
+    const interest = v.loan * (v.rate/100) / 12;
+    const owner = state.owner ? v.ownerpay : 0;
+    const fixed = v.rent + v.mgmt + labor + owner + v.util + v.ads + v.ins + dep + interest;
+    const contribution = 1 - varRate;
+    const bep = contribution > 0.02 ? fixed / contribution : Infinity;
+    const bepDay = bep / v.days;
+    const bepCust = v.ticket > 0 ? bep / (v.days * v.ticket) : Infinity;
+    const profit = revenue - variableCost - fixed;
+    const needTotal = v.deposit + v.premium + v.interior + v.equip + v.stock + v.etc;
+    const selfInvest = needTotal - v.deposit;
+    const payback = profit > 0 ? selfInvest / profit : Infinity;
+    const coverage = bep > 0 && isFinite(bep) ? revenue / bep : 0;
+    const rentRatio = revenue > 0 ? (v.rent + v.mgmt) / revenue * 100 : 0;
+
+    return {v, revenue, varRate, variableCost, labor, dep, interest, owner, fixed,
+      bep, bepDay, bepCust, profit, needTotal, selfInvest, payback, coverage, rentRatio,
+      contribution};
+  }
+
+  function score(c){
+    if (c.v.ticket <= 0 || c.v.customers <= 0) {
+      return {total: 0, items: [{s:1, t:'객단가와 하루 판매 건수를 넣으면 진단이 시작됩니다.'}]};
+    }
+    // 각 항목 0(위험)~100(안정)
+    const clamp = (x,a,b) => Math.max(0, Math.min(100, x));
+    const cov = c.coverage;
+    const covScore = clamp((cov - 0.65) / 0.75 * 100, 0, 100);          // 0.65배→0, 1.4배→100
+    const rentScore = clamp((16 - c.rentRatio) / 9 * 100, 0, 100);       // 16%→0, 7%→100
+    const prime = c.revenue > 0 ? (c.v.cogs + (c.labor/c.revenue*100)) : 0;
+    const primeScore = clamp((72 - prime) / 22 * 100, 0, 100);           // 72%→0, 50%→100
+    const payScore = !isFinite(c.payback) || c.payback <= 0 ? 0 : clamp((60 - c.payback) / 42 * 100, 0, 100); // 60개월→0, 18개월→100
+
+    const total = Math.round(covScore*0.40 + rentScore*0.25 + primeScore*0.2 + payScore*0.15);
+
+    const items = [];
+    const buffer = Math.round((cov - 1) * 100);
+    if (cov < 1) items.push({s:0, t:`예상 매출이 손익분기보다 <b>${man(c.bep - c.revenue)}원</b> 모자랍니다. 하루 <b>${Math.ceil(c.bepCust - c.v.customers)}건</b>이 더 필요합니다.`});
+    else if (cov < 1.2) items.push({s:1, t:`본전은 넘지만 여유가 <b>${buffer}%</b>뿐입니다. 매출이 ${buffer}% 넘게 빠지면 적자입니다.`});
+    else items.push({s:2, t:`예상 매출이 손익분기의 <b>${(Math.round(cov*100)/100).toFixed(2)}배</b>입니다. 매출 <b>${buffer}%</b> 감소까지는 버팁니다.`});
+
+    if (c.rentRatio > 15) items.push({s:0, t:`임대료+관리비가 매출의 <b>${pct(c.rentRatio)}</b>. 15%를 넘으면 매출이 흔들릴 때 바로 적자입니다.`});
+    else if (c.rentRatio > 10) items.push({s:1, t:`임대료 부담 <b>${pct(c.rentRatio)}</b>. 흔한 범위지만 협상 여지는 남겨두세요.`});
+    else items.push({s:2, t:`임대료 부담 <b>${pct(c.rentRatio)}</b>로 낮은 편입니다.`});
+
+    if (prime > 65) items.push({s:0, t:`원가율+인건비가 매출의 <b>${pct(prime)}</b>. 남는 구조가 아닙니다.`});
+    else if (prime > 58) items.push({s:1, t:`원가율+인건비 <b>${pct(prime)}</b>. 메뉴 원가나 인력 시간을 한 번 더 보세요.`});
+    else items.push({s:2, t:`원가율+인건비 <b>${pct(prime)}</b>로 관리 가능한 범위입니다.`});
+
+    if (!isFinite(c.payback) || c.payback <= 0) items.push({s:0, t:`지금 조건은 월 순이익이 없어 <b>투자 회수가 불가능</b>합니다.`});
+    else if (c.payback > 48) items.push({s:0, t:`실투자금 <b>${man(c.selfInvest)}원</b> 회수에 <b>${Math.ceil(c.payback)}개월</b>. 4년을 넘깁니다.`});
+    else if (c.payback > 24) items.push({s:1, t:`회수 <b>${Math.ceil(c.payback)}개월</b>. 2년을 넘기므로 초기 투자금을 한 번 더 줄여보세요.`});
+    else items.push({s:2, t:`실투자금 <b>${man(c.selfInvest)}원</b>을 <b>${Math.ceil(c.payback)}개월</b>에 회수합니다.`});
+
+    return {total, items};
+  }
+
+  function riskClass(s){ return s === 2 ? 'good' : (s === 1 ? 'warn' : 'bad'); }
+
+  function render(){
+    const c = compute();
+
+    // conversions
+    const convMap = {
+      deposit:()=> c.v.deposit ? '반환되는 돈 · 회수 제외' : '보증금 없음',
+      premium:()=> c.v.premium ? '회수 불확실 · 특약 확인' : '권리금 없음',
+      rent:()=> c.v.rent ? `연 ${man(c.v.rent*12)}원` : '0원',
+      mgmt:()=> c.v.mgmt ? `연 ${man(c.v.mgmt*12)}원` : '0원',
+      interior:()=> c.v.interior ? `월 상각 ${man(c.v.interior/(c.v.life*12))}원` : '',
+      equip:()=> c.v.equip ? `월 상각 ${man(c.v.equip/(c.v.life*12))}원` : '',
+      stock:()=> c.v.stock ? '재고는 팔리면 현금이 됩니다' : '',
+      etc:()=> '',
+      ticket:()=> c.v.ticket ? `손님 1명당 ${fmt(c.v.ticket)}원` : '',
+      customers:()=> c.v.customers && c.v.ticket ? `하루 매출 약 ${man(c.v.ticket*c.v.customers)}원` : '',
+      days:()=> c.v.days ? `월 매출일 ${c.v.days}일` : '',
+      salary:()=> c.v.salary ? `4대보험 포함 약 ${man(c.v.salary*1.11)}원/명` : '',
+      ownerpay:()=> state.owner ? '비용에 포함되어 손익분기에 반영됩니다' : '지금은 비용에서 제외됨'
+    };
+    document.querySelectorAll('[data-conv]').forEach(el=>{
+      const k = el.getAttribute('data-conv');
+      el.textContent = convMap[k] ? convMap[k]() : '';
+    });
+
+    $('revenueShow').value = fmt(c.revenue);
+    $('cogsVal').textContent = c.v.cogs + '%';
+    $('cogs').style.setProperty('--p', ((c.v.cogs-5)/(80-5)*100) + '%');
+    $('cogsConv').textContent = c.revenue ? `월 재료비 약 ${man(c.revenue*c.v.cogs/100)}원` : '';
+    $('ownerField').style.display = state.owner ? '' : 'none';
+    $('ownerOn').setAttribute('aria-checked', String(state.owner));
+
+    // main numbers
+    const bepText = isFinite(c.bep) ? man(c.bep) : '계산 불가';
+    $('bepMonth').innerHTML = bepText + '<small>원</small>';
+    $('bepDay').textContent = isFinite(c.bepDay) ? man(c.bepDay) + '원' : '—';
+    $('bepCust').innerHTML = isFinite(c.bepCust) ? Math.ceil(c.bepCust) + '<small>건</small>' : '—';
+    const pEl = $('profit');
+    pEl.textContent = (c.profit >= 0 ? '+' : '−') + man(Math.abs(c.profit)) + '원';
+    pEl.style.color = c.profit >= 0 ? '#8FE0B4' : '#FF9E9E';
+
+    // verdict
+    const diffCust = c.v.customers - c.bepCust;
+    let flag, word, body;
+    if (!isFinite(c.bep) || c.v.ticket <= 0 || c.v.customers <= 0) { flag='bad'; word='입력 필요'; body='객단가와 하루 판매 건수를 넣으면 하루에 몇 건 팔아야 본전인지 계산합니다.'; }
+    else if (c.coverage >= 1.2) { flag='good'; word='여유 있음'; body=`예상 <b>${c.v.customers}건</b>이면 본전 <b>${Math.ceil(c.bepCust)}건</b>을 넘습니다. 하루 <b>${Math.floor(diffCust)}건</b>의 여유.`; }
+    else if (c.coverage >= 1) { flag='warn'; word='아슬아슬'; body=`본전은 넘지만 하루 <b>${Math.floor(diffCust)}건</b>, 매출 <b>${Math.round((c.coverage-1)*100)}%</b> 여유뿐입니다. 그만큼만 빠져도 적자로 돌아섭니다.`; }
+    else { flag='bad'; word='부족'; body=`하루 <b>${Math.ceil(-diffCust)}건</b>이 모자랍니다. 임대료를 낮추거나 객단가·판매량을 올려야 본전입니다.`; }
+    $('verdict').innerHTML = `<span class="flag ${flag}">${word}</span>${body}`;
+
+    // KPIs
+    $('needTotal').textContent = man(c.needTotal) + '원';
+    $('selfInvest').textContent = man(c.selfInvest) + '원';
+    $('payback').textContent = isFinite(c.payback) && c.payback > 0 ? Math.ceil(c.payback) + '개월' : '회수 불가';
+    $('varRate').textContent = pct(c.varRate*100);
+    $('rentRatio').textContent = pct(c.rentRatio);
+    const cum3 = c.profit * 36 - c.selfInvest;
+    $('threeYear').textContent = (cum3 >= 0 ? '+' : '−') + man(Math.abs(cum3)) + '원';
+    $('threeYear').className = 'v ' + (cum3 >= 0 ? 'pos' : 'neg');
+
+    // risk
+    const sc = score(c);
+    $('riskNum').textContent = sc.total;
+    $('riskWord').textContent = sc.total >= 70 ? '/ 100 안정' : (sc.total >= 45 ? '/ 100 주의' : '/ 100 위험');
+    $('riskPin').style.left = Math.max(3, Math.min(97, 100 - sc.total)) + '%';
+    $('riskList').innerHTML = sc.items.map(i=>`<li><span class="b ${riskClass(i.s)}"></span><span>${i.t}</span></li>`).join('');
+
+    // rent sensitivity
+    const tb = $('rentTable').querySelector('tbody');
+    const deltas = [-200000,-100000,0,100000,200000];
+    tb.innerHTML = deltas.map(d=>{
+      const r = Math.max(0, c.v.rent + d);
+      const fixed = c.fixed - c.v.rent + r;
+      const bep = c.contribution > 0.02 ? fixed / c.contribution : Infinity;
+      const profit = c.revenue * c.contribution - fixed;
+      const cls = d === 0 ? ' class="cur"' : '';
+      return `<tr${cls}><td>${d===0?'현재':(d>0?'+':'−')+man(Math.abs(d))}</td>
+        <td>${isFinite(bep)?man(bep):'—'}</td>
+        <td>${isFinite(bep)?Math.ceil(bep/(c.v.days*(c.v.ticket||1)))+'건':'—'}</td>
+        <td class="${profit<0?'neg':''}">${(profit<0?'−':'')+man(Math.abs(profit))}</td></tr>`;
+    }).join('');
+
+    // scenario
+    const sb = $('scTable').querySelector('tbody');
+    const mults = [0.8,0.9,1,1.1,1.2];
+    sb.innerHTML = mults.map(m=>{
+      const rev = c.revenue * m;
+      const profit = rev * c.contribution - c.fixed;
+      const pay = profit > 0 ? Math.ceil(c.selfInvest/profit) + '개월' : '불가';
+      const cls = m === 1 ? ' class="cur"' : '';
+      return `<tr${cls}><td>${m===1?'기준':(m>1?'+':'−')+Math.round(Math.abs(1-m)*100)+'%'}</td>
+        <td>${man(rev)}</td><td class="${profit<0?'neg':''}">${(profit<0?'−':'+')+man(Math.abs(profit))}</td><td>${pay}</td></tr>`;
+    }).join('');
+
+    // chart
+    drawChart(c);
+
+    // mobile bar
+    $('mBep').innerHTML = bepText + '<small>원</small>';
+
+    save();
+  }
+
+  function drawChart(c){
+    const W=340,H=120,padL=2,padR=2,padT=10,padB=16;
+    const pts=[];
+    for(let m=0;m<=36;m++){
+      const cash = -c.selfInvest + c.profit*m;
+      pts.push(cash);
+    }
+    const min = Math.min(...pts, 0), max = Math.max(...pts, 0);
+    const span = (max-min) || 1;
+    const x = m => padL + (W-padL-padR) * (m/36);
+    const y = v => padT + (H-padT-padB) * (1 - (v-min)/span);
+    const line = pts.map((v,m)=>`${m?'L':'M'}${x(m).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+    const area = `${line} L${x(36).toFixed(1)},${y(min).toFixed(1)} L${x(0).toFixed(1)},${y(min).toFixed(1)} Z`;
+    let zero = '';
+    if (min <= 0 && max >= 0) zero = `<line x1="${padL}" y1="${y(0)}" x2="${W-padR}" y2="${y(0)}" stroke="#8A867C" stroke-dasharray="3 3" stroke-width="1"/>
+      <text x="${W-padR}" y="${y(0)-3}" font-size="7" fill="#8A867C" text-anchor="end">0원</text>`;
+    let cross = '';
+    const bm = c.profit > 0 ? c.selfInvest / c.profit : Infinity;
+    if (isFinite(bm) && bm > 0 && bm <= 36) {
+      cross = `<circle cx="${x(bm)}" cy="${y(0)}" r="3" fill="#C4471F" stroke="#fff" stroke-width="1.5"/>
+        <text x="${Math.min(W-44, Math.max(4,x(bm)-14))}" y="${y(0)-6}" font-size="8" fill="#C4471F" font-weight="700">${Math.ceil(bm)}개월</text>`;
+    }
+    const grid = [0,12,24,36].map(m=>`<text x="${x(m)}" y="${H-3}" font-size="7.5" fill="#8A867C" text-anchor="${m===0?'start':(m===36?'end':'middle')}">${m}개월</text>`).join('');
+    $('chart').innerHTML = `
+      <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#C4471F" stop-opacity=".22"/>
+        <stop offset="100%" stop-color="#C4471F" stop-opacity="0"/>
+      </linearGradient></defs>
+      <path d="${area}" fill="url(#g1)"/>
+      ${zero}
+      <path d="${line}" fill="none" stroke="#C4471F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      ${cross}${grid}`;
+    const bmText = isFinite(bm) && bm>0 ? (bm<=36 ? `실투자금은 ${Math.ceil(bm)}개월째 회수됩니다.` : `36개월 안에 회수되지 않습니다(계산상 ${Math.ceil(bm)}개월).`) : '월 순이익이 0 이하라 회수되지 않습니다.';
+    $('chartNote').textContent = bmText + ' 보증금은 제외한 실투자금 기준입니다.';
+    if($('zeroLegend')) $('zeroLegend').style.display = (min <= 0 && max >= 0) ? '' : 'none';
+  }
+
+  function save(){
+    try{
+      const data = {preset:state.preset, owner:state.owner, checks:state.checks, vals:{}};
+      FIELDS.forEach(id=>data.vals[id]=$(id).value);
+      localStorage.setItem('sangga-calc-v1', JSON.stringify(data));
+    }catch(e){}
+  }
+  function load(){
+    try{
+      const raw = localStorage.getItem('sangga-calc-v1');
+      if(!raw) return false;
+      const d = JSON.parse(raw);
+      if(!d || !d.vals) return false;
+      FIELDS.forEach(id=>{ if(d.vals[id] != null) $(id).value = d.vals[id]; });
+      state.owner = d.owner !== false;
+      state.checks = d.checks || {};
+      state.preset = d.preset;
+      document.querySelectorAll('#presets .chip').forEach(ch=>ch.classList.toggle('on', ch.dataset.preset === state.preset));
+      document.querySelectorAll('.chk').forEach(el=>{
+        const k = el.dataset.chk;
+        const on = !!state.checks[k];
+        el.querySelector('.box').classList.toggle('on', on);
+      });
+      return true;
+    }catch(e){ return false; }
+  }
+
+  // ── events ──
+  document.querySelectorAll('[data-toggle]').forEach(h=>{
+    h.addEventListener('click', ()=> h.parentElement.classList.toggle('closed'));
+  });
+
+  document.querySelectorAll('#presets .chip').forEach(ch=>{
+    ch.addEventListener('click', ()=>{
+      const p = ch.dataset.preset;
+      state.preset = p;
+      writeInputs(p);
+      document.querySelectorAll('#presets .chip').forEach(c=>c.classList.toggle('on', c===ch));
+      render();
+      window.scrollTo({top:0,behavior:'smooth'});
+      setTimeout(()=>document.querySelector('.res-main').scrollIntoView({behavior:'smooth',block:'center'}), 260);
+    });
+  });
+
+  FIELDS.forEach(id=>{
+    const el = $(id);
+    if(!el) return;
+    if(MONEY.indexOf(id) > -1){
+      el.setAttribute('type','text');
+      el.setAttribute('inputmode','numeric');
+      el.addEventListener('focus', ()=>{ const n = num(el.value); el.value = n ? String(n) : ''; });
+      el.addEventListener('blur', ()=>{ el.value = fmt(num(el.value)); render(); });
+    }
+    el.addEventListener('input', render);
+    el.addEventListener('change', render);
+  });
+
+  $('ownerOn').addEventListener('click', ()=>{
+    state.owner = !state.owner;
+    render();
+  });
+
+  document.querySelectorAll('.chk').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      const k = el.dataset.chk;
+      state.checks[k] = !state.checks[k];
+      el.querySelector('.box').classList.toggle('on', state.checks[k]);
+      updateChkNote();
+      save();
+    });
+  });
+
+  function updateChkNote(){
+    const n = Object.values(state.checks).filter(Boolean).length;
+    const el = $('chkNote');
+    if(n === 3){ el.className='chk-note ok'; el.textContent='세 항목 모두 확인했습니다. 계약서 사본에 특약으로 남기세요.'; }
+    else { el.className='chk-note'; el.textContent=`${3-n}개 항목이 아직 확인되지 않았습니다. 말로만 들은 조건은 특약에 적어야 남습니다.`; }
+  }
+
+  $('buyBtn').addEventListener('click', ()=>{
+    if(typeof $('kitDlg').showModal === 'function') $('kitDlg').showModal();
+    else alert('상가 계약 전 점검 키트 · 29,000원\n(시제품이라 결제가 열려 있지 않습니다)');
+  });
+  $('dlgClose').addEventListener('click', ()=> $('kitDlg').close());
+
+  $('mGo').addEventListener('click', ()=> document.querySelector('.res-main').scrollIntoView({behavior:'smooth',block:'center'}));
+
+  $('resetAll').addEventListener('click', ()=>{
+    try{ localStorage.removeItem('sangga-calc-v1'); }catch(e){}
+    state = {preset:DEFAULT_PRESET, owner:true, checks:{}};
+    writeInputs(DEFAULT_PRESET);
+    document.querySelectorAll('.chk .box').forEach(b=>b.classList.remove('on'));
+    updateChkNote();
+    render();
+  });
+
+  // init
+  const loaded = load();
+  if(!loaded) writeInputs(DEFAULT_PRESET);
+  updateChkNote();
+  render();
+})();
+</script>
+</body>
+</html>
